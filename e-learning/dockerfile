@@ -1,0 +1,40 @@
+# Use Python 3.11 slim image for smaller size
+FROM python:3.11-slim
+
+# Set working directory
+WORKDIR /app
+
+# Install system dependencies if needed
+RUN apt-get update && apt-get install -y \
+    gcc \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy requirements first for better caching
+# Build context is root, so copy from e-learning subdirectory
+COPY e-learning/requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Install Gunicorn for production WSGI server
+RUN pip install --no-cache-dir gunicorn
+
+# Copy application code from e-learning subdirectory
+COPY e-learning/ .
+
+# Create uploads directory if it doesn't exist
+RUN mkdir -p static/uploads
+
+# Set environment variables
+ENV FLASK_APP=app.py
+ENV PYTHONUNBUFFERED=1
+
+# Expose port (Railway will set PORT env var)
+EXPOSE ${PORT:-5000}
+
+# Run with Gunicorn (production)
+# Use shell form to allow PORT env var expansion
+# Railway sets PORT automatically, fallback to 5000 if not set
+CMD ["sh", "-c", "gunicorn --bind 0.0.0.0:${PORT:-5000} --workers 4 --timeout 120 app:app"]
+
